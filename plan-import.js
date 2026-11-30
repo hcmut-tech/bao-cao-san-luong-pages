@@ -6,6 +6,7 @@
   const status = document.querySelector('#plan-status');
   const section = document.querySelector('#plan-settings');
   let plans = null;
+  let currentImport = 0;
 
   function isPoint(point) {
     return Array.isArray(point) && point.length === 2 && point.every(n => Number.isInteger(n) && n >= 0 && n <= 1200);
@@ -17,7 +18,14 @@
   }
 
   function isPlan(plan) {
-    if (typeof plan?.image !== 'string' || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(plan.image)) return false;
+    const prefix = 'data:image/png;base64,';
+    const image = plan?.image;
+    if (typeof image !== 'string' || !image.startsWith(prefix)) return false;
+    try {
+      if (!atob(image.slice(prefix.length)).startsWith('\x89PNG\r\n\x1a\n')) return false;
+    } catch {
+      return false;
+    }
     const layout = plan.layout;
     if (!isBox(layout?.table) || !isBox(layout?.notes)) return false;
     if (!Array.isArray(layout.markers) || !layout.markers.length || layout.markers.length > 9 || !layout.markers.every(isPoint)) return false;
@@ -27,10 +35,34 @@
   }
 
   function readKit(text) {
-    if (!text || text.length > maxBytes) return null;
-    const kit = JSON.parse(text);
-    if (kit.version !== 1 || !towers.every(tower => isPlan(kit.plans?.[tower]))) return null;
+    if (!text?.trim()) throw new Error('Tệp trống. Hãy tải tệp về ứng dụng Tệp hoặc thư mục Tải xuống rồi chọn lại.');
+    if (text.length > maxBytes) throw new Error('Tệp quá lớn. Hãy chọn đúng tệp mat-bang-n1-n2.json.');
+    let kit;
+    try {
+      kit = JSON.parse(text.trim());
+    } catch {
+      throw new Error('Tệp không đọc được dưới dạng JSON. Nếu bạn tải bản ZIP, hãy giải nén trước.');
+    }
+    if (kit?.version !== 1 || !towers.every(tower => isPlan(kit.plans?.[tower]))) {
+      throw new Error('Tệp thiếu dữ liệu mặt bằng N1 hoặc N2. Hãy tải lại tệp mặt bằng đã được cấp.');
+    }
     return Object.fromEntries(towers.map(tower => [tower, kit.plans[tower]]));
+  }
+
+  async function readFile(file) {
+    if (typeof file.text === 'function') {
+      try {
+        return await file.text();
+      } catch {
+        // Try the older file API for providers and browsers that reject Blob.text().
+      }
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reader.onabort = () => reject(new Error('Điện thoại chưa đọc được tệp. Hãy tải tệp về máy và chọn lại từ ứng dụng Tệp.'));
+      reader.readAsText(file);
+    });
   }
 
   globalThis.ReportPlanKit = { get: tower => plans?.[tower] };
@@ -45,11 +77,15 @@
   section.open = !plans;
 
   picker.onchange = async () => {
-    const file = picker.files[0];
+    const file = picker.files?.[0];
     if (!file) return;
+    const request = ++currentImport;
+    status.textContent = 'Đang đọc tệp mặt bằng…';
     try {
-      const imported = file.size <= maxBytes && readKit(await file.text());
-      if (!imported) throw new Error('Invalid plan kit');
+      if (file.size > maxBytes) throw new Error('Tệp quá lớn. Hãy chọn đúng tệp mat-bang-n1-n2.json.');
+      if (/\.zip$/i.test(file.name)) throw new Error('Hãy giải nén tệp ZIP trước, sau đó chọn tệp mat-bang-n1-n2.json ở bên trong.');
+      const imported = readKit(await readFile(file));
+      if (request !== currentImport) return;
       plans = imported;
       try {
         localStorage.setItem(storageKey, JSON.stringify({ version: 1, plans }));
@@ -58,10 +94,10 @@
         status.textContent = 'Đã nạp mặt bằng cho lần mở này. Trình duyệt không lưu được tệp.';
       }
       dispatchEvent(new Event('report-plans-change'));
-    } catch {
-      status.textContent = 'Tệp chưa đúng. Hãy chọn tệp mat-bang-n1-n2.json.';
+    } catch (error) {
+      if (request === currentImport) status.textContent = error.message || 'Điện thoại chưa đọc được tệp này.';
     } finally {
-      picker.value = '';
+      if (request === currentImport) picker.value = '';
     }
   };
 })();

@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="report.css">
   <title>Báo cáo sản lượng ngày</title>
-  <script src="plan-import.js" defer></script>
+  <script src="plan-import.js?v=2" defer></script>
   <script src="report-parser.js" defer></script>
   <script src="report-image.js" defer></script>
   <script src="report-app.js" defer></script>
@@ -29,7 +29,7 @@
         <summary>Mặt bằng N1/N2</summary>
         <p class="hint" id="plan-status" role="status"></p>
         <label for="plan-file">Nạp tệp mặt bằng (.json)</label>
-        <input id="plan-file" type="file" accept=".json,application/json" aria-describedby="plan-status">
+        <input id="plan-file" type="file" aria-describedby="plan-status">
       </details>
       <form id="daily-form">
         <div class="grid">
