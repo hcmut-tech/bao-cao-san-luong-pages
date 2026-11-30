@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123a35">
+  <meta name="description" content="Tạo ảnh báo cáo sơn nước và trần thạch cao từ ghi chú cuối ngày.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="report.css">
+  <title>Báo cáo sản lượng ngày</title>
+  <script src="plan-import.js" defer></script>
+  <script src="report-parser.js" defer></script>
+  <script src="report-image.js" defer></script>
+  <script src="report-app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="container">
+      <p class="eyebrow">NHẬT KÝ CÔNG TRƯỜNG</p>
+      <h1>Báo cáo sản lượng ngày</h1>
+      <p>Từ ghi chú cuối ngày đến ảnh báo cáo theo tầng và căn.</p>
+    </div>
+  </header>
+  <main class="container">
+    <section class="card">
+      <details id="plan-settings" class="plan-settings" open>
+        <summary>Mặt bằng N1/N2</summary>
+        <p class="hint" id="plan-status" role="status"></p>
+        <label for="plan-file">Nạp tệp mặt bằng (.json)</label>
+        <input id="plan-file" type="file" accept=".json,application/json" aria-describedby="plan-status">
+      </details>
+      <form id="daily-form">
+        <div class="grid">
+          <label>Ngày báo cáo<input id="date" type="date" required></label>
+          <label>Tháp mặc định<select id="tower"><option value="N2">N2</option><option value="N1">N1</option></select></label>
+        </div>
+        <div class="input-heading">
+          <label for="source">Đầu việc cuối ngày</label>
+          <button id="sample" type="button" class="text-button">Xem ví dụ</button>
+        </div>
+        <textarea id="source" rows="5" maxlength="6000" required placeholder="Thạch cao lên xương tầng 5, 8 căn 4, sơn nước trét nước 2 căn 1 tầng 6..."></textarea>
+        <p id="sample-text" hidden></p>
+        <p class="hint">Ghi tầng và căn. Nếu cùng công đoạn có tiến độ khác nhau, ghi riêng từng tầng.</p>
+        <button class="primary" type="submit">Tạo ảnh từ ghi chú</button>
+      </form>
+      <details class="settings">
+        <summary>Thông tin thêm</summary>
+        <div class="grid">
+          <label>Người báo cáo<input id="foreman" maxlength="80" autocomplete="name"></label>
+          <label>Nhân lực<input id="workers" type="number" min="0" max="9999" inputmode="numeric"></label>
+        </div>
+        <label>Ghi chú chung<textarea id="notes" rows="2" maxlength="500"></textarea></label>
+      </details>
+    </section>
+    <p id="status" class="status" role="status" hidden></p>
+    <section class="card issues" id="review" hidden>
+      <h2>Cần xem lại</h2>
+      <ul id="issues-list"></ul>
+    </section>
+    <section aria-labelledby="results-title" id="results" hidden>
+      <h2 id="results-title">Ảnh báo cáo</h2>
+      <div id="reports"></div>
+    </section>
+    <details class="card manual">
+      <summary>Nhập báo cáo thủ công</summary>
+      <form id="manual-form" class="grid">
+        <label>Tầng<input id="manual-floor" type="number" min="1" max="99" inputmode="numeric" required></label>
+        <label>Hạng mục<select id="manual-trade"><option value="ceiling">Trần thạch cao</option><option value="paint">Sơn nước</option></select></label>
+        <button class="secondary" type="submit">Thêm phiếu cho tháp đã chọn</button>
+      </form>
+    </details>
+    <p class="hint footer">Bản nháp lưu trên trình duyệt của thiết bị.</p>
+  </main>
+  <template id="report-template">
+    <article class="card report">
+      <h3></h3>
+      <p class="report-status hint" role="status"></p>
+      <a class="preview" target="_blank" rel="noopener" hidden><img alt=""></a>
+      <div class="actions">
+        <a class="secondary download" hidden>Tải PNG</a>
+        <button class="primary share" type="button" hidden>Chia sẻ</button>
+      </div>
+      <details class="edits">
+        <summary>Chỉnh công đoạn và phần trăm</summary>
+        <div class="entries"></div>
+        <form class="entry-form grid">
+          <label>Căn<select name="apartment"></select></label>
+          <label>Công đoạn<select name="column"></select></label>
+          <label>Tiến độ (%)<input name="percent" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+          <label>Ghi chú căn<input name="note" maxlength="240"></label>
+          <button type="submit" class="secondary">Bổ sung công đoạn</button>
+        </form>
+      </details>
+    </article>
+  </template>
+</body>
+</html>
