@@ -24,10 +24,20 @@
     }
   };
   const jointNote = 'Trét mí nối chống nứt';
-  const example = 'Thạch cao lên xương tầng 5, 8 căn 4, sơn nước trét nước 2 căn 1 tầng 6 với trét mí nối chống nứt căn 1';
+  const example = 'Tháp N1 tầng 7 căn 2 lên xương trần 30/11/26; căn 4 lên xương trần 01/12/26';
   const normalize = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const jointPattern = new RegExp('\\b(?:' + trades.ceiling.columns[4][1] + ')\\b');
   const validPercent = value => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
+  const datePattern = /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])/g;
+
+  function workDate(value, reportDate) {
+    const [day, month, writtenYear] = value.split('/');
+    const year = writtenYear?.length === 2 ? '20' + writtenYear : writtenYear || reportDate?.slice(0, 4);
+    if (!/^\d{4}$/.test(year || '')) return null;
+    const iso = [year, month.padStart(2, '0'), day.padStart(2, '0')].join('-');
+    const parsed = new Date(iso + 'T00:00:00Z');
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : null;
+  }
 
   function locationNumbers(text, label) {
     const occurrence = new RegExp('\\b' + label + '\\s*(\\d+)((?:\\s*(?:,|va)\\s*(?:' + label + '\\s*)?\\d+\\b)*)', 'g');
@@ -72,8 +82,10 @@
         if (!original) continue;
 
         const plain = normalize(original);
+        const dates = [...plain.matchAll(datePattern)].map(([value]) => value);
+        const date = dates.length ? workDate(dates[0], defaults.date) : defaults.date;
         const percentages = [...plain.matchAll(/([+-]?\d+(?:[.,]\d+)?)\s*(?:%|phan tram\b)/g)];
-        const location = plain.replace(/[+-]?\d+(?:[.,]\d+)?\s*(?:%|phan tram\b)/g, ' ');
+        const location = plain.replace(datePattern, ' ').replace(/[+-]?\d+(?:[.,]\d+)?\s*(?:%|phan tram\b)/g, ' ');
         const task = readTask(location, context.trade || defaults.trade);
         const explicitFloors = locationNumbers(location, 'tang');
         const explicitUnits = locationNumbers(location, 'can');
@@ -92,14 +104,22 @@
           issues.push({ text: original, reason: 'Cần ghi số căn hợp lệ cho tháp này.' });
         } else if (percentages.length > 1 || (percent !== '' && !validPercent(percent))) {
           issues.push({ text: original, reason: 'Ghi một giá trị phần trăm từ 0 đến 100 cho mỗi công đoạn.' });
+        } else if (dates.length > 1 || (dates.length && !date)) {
+          issues.push({ text: original, reason: 'Ghi một ngày hợp lệ cho mỗi công đoạn, ví dụ 01/12/26.' });
         } else {
           for (const floor of floors) {
             const report = keepGroup(tower, floor, task.trade);
             for (const apartment of apartments) {
               const entry = report.entries.find(item => item.apartment === apartment && item.column === task.column);
-              if (!entry) report.entries.push({ apartment, column: task.column, percent, label: task.label });
-              else if (entry.percent === '') entry.percent = percent;
-              else if (percent !== '' && entry.percent !== percent) issues.push({ text: original, reason: 'Căn ' + apartment + ', tầng ' + floor + ' có hai giá trị cho cùng một công đoạn. Hãy kiểm tra phiếu.' });
+              if (!entry) {
+                report.entries.push({ apartment, column: task.column, date, percent, label: task.label });
+              } else if (date > entry.date) {
+                Object.assign(entry, { date, percent });
+              } else if (date === entry.date && entry.percent === '') {
+                entry.percent = percent;
+              } else if (date === entry.date && percent !== '' && entry.percent !== percent) {
+                issues.push({ text: original, reason: 'Căn ' + apartment + ', tầng ' + floor + ' có hai tỷ lệ cho cùng công đoạn và ngày.' });
+              }
             }
           }
           context = { tower, floors, apartments, trade: task.trade };

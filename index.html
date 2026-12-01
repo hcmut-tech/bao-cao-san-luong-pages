@@ -8,12 +8,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="report.css">
+  <link rel="stylesheet" href="report.css?v=3">
   <title>Báo cáo sản lượng ngày</title>
-  <script src="plan-import.js?v=2" defer></script>
-  <script src="report-parser.js" defer></script>
-  <script src="report-image.js" defer></script>
-  <script src="report-app.js" defer></script>
+  <script src="plan-import.js?v=3" defer></script>
+  <script src="report-parser.js?v=3" defer></script>
+  <script src="report-image.js?v=3" defer></script>
+  <script src="report-app.js?v=3" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -42,7 +42,7 @@
         </div>
         <textarea id="source" rows="5" maxlength="6000" required placeholder="Thạch cao lên xương tầng 5, 8 căn 4, sơn nước trét nước 2 căn 1 tầng 6..."></textarea>
         <p id="sample-text" hidden></p>
-        <p class="hint">Ghi tầng và căn. Nếu cùng công đoạn có tiến độ khác nhau, ghi riêng từng tầng.</p>
+        <p class="hint">Ghi tầng, căn và công đoạn. Thêm ngày như 30/11/26 nếu khác ngày báo cáo.</p>
         <button class="primary" type="submit">Tạo ảnh từ ghi chú</button>
       </form>
       <details class="settings">
@@ -83,11 +83,12 @@
         <button class="primary share" type="button" hidden>Chia sẻ</button>
       </div>
       <details class="edits">
-        <summary>Chỉnh công đoạn và phần trăm</summary>
+        <summary>Chỉnh ngày thi công, tiến độ và ghi chú</summary>
         <div class="entries"></div>
         <form class="entry-form grid">
           <label>Căn<select name="apartment"></select></label>
           <label>Công đoạn<select name="column"></select></label>
+          <label>Ngày thi công<input name="workDate" type="date"></label>
           <label>Tiến độ (%)<input name="percent" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
           <label>Ghi chú căn<input name="note" maxlength="240"></label>
           <button type="submit" class="secondary">Bổ sung công đoạn</button>

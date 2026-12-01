@@ -36,7 +36,7 @@
 
   function readKit(text) {
     if (!text?.trim()) throw new Error('Tệp trống. Hãy tải tệp về ứng dụng Tệp hoặc thư mục Tải xuống rồi chọn lại.');
-    if (text.length > maxBytes) throw new Error('Tệp quá lớn. Hãy chọn đúng tệp mat-bang-n1-n2.json.');
+    if (text.length > maxBytes) throw new Error('Tệp quá lớn. Hãy chọn đúng tệp mặt bằng .json.');
     let kit;
     try {
       kit = JSON.parse(text.trim());
@@ -47,6 +47,12 @@
       throw new Error('Tệp thiếu dữ liệu mặt bằng N1 hoặc N2. Hãy tải lại tệp mặt bằng đã được cấp.');
     }
     return Object.fromEntries(towers.map(tower => [tower, kit.plans[tower]]));
+  }
+
+  function savedMessage() {
+    return plans.N1.layout.outlines
+      ? 'Đã lưu mặt bằng N1/N2. Khi xuất ảnh, các căn có công đoạn sẽ được tô cam.'
+      : 'Đã lưu mặt bằng N1/N2. Nạp tệp cập nhật để tô cam theo viền căn N1.';
   }
 
   async function readFile(file) {
@@ -72,9 +78,9 @@
     plans = null;
   }
   status.textContent = plans
-    ? 'Đã lưu mặt bằng N1/N2 trên trình duyệt này.'
+    ? savedMessage()
     : 'Nạp tệp một lần để dùng mặt bằng khi xuất ảnh. Tệp chỉ lưu trên thiết bị này.';
-  section.open = !plans;
+  section.open = !plans?.N1.layout.outlines;
 
   picker.onchange = async () => {
     const file = picker.files?.[0];
@@ -82,14 +88,14 @@
     const request = ++currentImport;
     status.textContent = 'Đang đọc tệp mặt bằng…';
     try {
-      if (file.size > maxBytes) throw new Error('Tệp quá lớn. Hãy chọn đúng tệp mat-bang-n1-n2.json.');
-      if (/\.zip$/i.test(file.name)) throw new Error('Hãy giải nén tệp ZIP trước, sau đó chọn tệp mat-bang-n1-n2.json ở bên trong.');
+      if (file.size > maxBytes) throw new Error('Tệp quá lớn. Hãy chọn đúng tệp mặt bằng .json.');
+      if (/\.zip$/i.test(file.name)) throw new Error('Hãy giải nén tệp ZIP trước, sau đó chọn tệp mặt bằng .json ở bên trong.');
       const imported = readKit(await readFile(file));
       if (request !== currentImport) return;
       plans = imported;
       try {
         localStorage.setItem(storageKey, JSON.stringify({ version: 1, plans }));
-        status.textContent = 'Đã lưu mặt bằng N1/N2 trên trình duyệt này.';
+        status.textContent = savedMessage();
       } catch {
         status.textContent = 'Đã nạp mặt bằng cho lần mở này. Trình duyệt không lưu được tệp.';
       }

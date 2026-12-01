@@ -1,7 +1,7 @@
-const cacheName = 'bao-cao-san-luong-pages-v2';
+const cacheName = 'bao-cao-san-luong-pages-v3';
 const assets = [
-  './index.html', './report.css', './report-parser.js', './report-image.js',
-  './report-app.js', './plan-import.js?v=2', './manifest.webmanifest',
+  './index.html', './report.css?v=3', './report-parser.js?v=3', './report-image.js?v=3',
+  './report-app.js?v=3', './plan-import.js?v=3', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png'
 ];
 const assetUrls = new Set(assets.map(path => new URL(path, self.registration.scope).href));

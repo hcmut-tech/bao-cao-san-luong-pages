@@ -30,6 +30,10 @@
       if (saved) {
         for (const name of fields) if (saved.fields?.[name]) $('#' + name).value = saved.fields[name];
         reports = saved.reports || [];
+        for (const report of reports) {
+          report.date ||= saved.fields?.date || localDate();
+          for (const entry of report.entries) entry.date ||= report.date;
+        }
         issues = saved.issues || [];
         return;
       }
@@ -40,7 +44,7 @@
       }
       const tower = legacy.common.tower?.endsWith('N1') ? 'N1' : 'N2';
       const trade = trades[legacy.common.trade] ? legacy.common.trade : 'paint';
-      const report = { tower, floor: Number(legacy.common.floor), trade, entries: [], notes: {}, manual: true };
+      const report = { tower, floor: Number(legacy.common.floor), trade, date: $('#date').value, entries: [], notes: {} };
       $('#tower').value = tower;
       if (report.floor) $('#manual-floor').value = report.floor;
       $('#manual-trade').value = trade;
@@ -48,7 +52,7 @@
         if (unit.note?.trim()) report.notes[apartment] = unit.note.trim();
         for (const [column, percent] of Object.entries(unit.values || {})) {
           if (validPercent(percent) && trades[trade].columns[column]) {
-            report.entries.push({ apartment: Number(apartment), column: Number(column), percent, label: trades[trade].columns[column][0] });
+            report.entries.push({ apartment: Number(apartment), column: Number(column), date: report.date, percent, label: trades[trade].columns[column][0] });
           }
         }
       }
@@ -77,6 +81,7 @@
   }
 
   const sameReport = (left, right) => left.tower === right.tower && left.floor === right.floor && left.trade === right.trade;
+  const sameCell = (left, right) => left.apartment === right.apartment && left.column === right.column;
   const missingFloor = report => !report.floor;
   const reportName = report => 'Tháp ' + report.tower + ' · Tầng ' + (report.floor || 'chưa nhập') + ' · ' + trades[report.trade].label;
 
@@ -89,6 +94,7 @@
     const share = find('.share');
     const form = find('.entry-form');
     const notes = form.elements.note;
+    form.elements.workDate.value = $('#date').value || report.date;
     const title = find('h3');
     let serial = 0;
     let file;
@@ -137,8 +143,10 @@
         image.alt = reportName(report);
         download.hidden = preview.hidden = false;
         share.hidden = !navigator.canShare?.({ files: [file] });
-        const missing = report.entries.filter(entry => entry.percent === '').length;
-        feedback.textContent = missing ? missing + ' công đoạn chưa ghi phần trăm.' : 'Ảnh đã sẵn sàng.';
+        const plan = globalThis.ReportPlanKit.get(report.tower);
+        feedback.textContent = report.tower === 'N1' && report.floor >= 5 && report.floor <= 18 && plan && !plan.layout.outlines
+          ? 'Nạp tệp mặt bằng mới để tô theo viền căn N1.'
+          : 'Ảnh đã sẵn sàng.';
       } catch {
         if (request === serial) feedback.textContent = 'Không tạo được ảnh. Hãy tải lại trang và thử lại.';
       }
@@ -150,6 +158,18 @@
         row.className = 'entry';
         const label = document.createElement('span');
         label.textContent = 'Căn ' + entry.apartment + ' · ' + entry.label;
+        const dateInput = document.createElement('input');
+        Object.assign(dateInput, { type: 'date', required: true, value: entry.date });
+        dateInput.setAttribute('aria-label', 'Ngày thi công cho ' + label.textContent);
+        dateInput.onchange = () => {
+          if (!dateInput.value || !dateInput.checkValidity()) {
+            dateInput.value = entry.date;
+            return;
+          }
+          entry.date = dateInput.value;
+          save();
+          refreshImage();
+        };
         const input = document.createElement('input');
         Object.assign(input, { type: 'number', min: '0', max: '100', step: 'any', inputMode: 'decimal', placeholder: '%', value: entry.percent });
         input.setAttribute('aria-label', 'Phần trăm cho ' + label.textContent);
@@ -173,7 +193,7 @@
           renderEntries();
           refreshImage();
         };
-        row.append(label, input, remove);
+        row.append(label, dateInput, input, remove);
         return row;
       });
       find('.entries').replaceChildren(...rows);
@@ -214,9 +234,11 @@
         const column = selected === 'joint' ? selected : Number(selected);
         const label = form.elements.column.selectedOptions[0].textContent;
         const percent = form.elements.percent.value;
-        const existing = report.entries.find(entry => entry.apartment === apartment && entry.column === column);
-        if (existing) existing.percent = percent;
-        else report.entries.push({ apartment, column, label, percent });
+        const date = form.elements.workDate.value || $('#date').value || report.date;
+        const newEntry = { apartment, column, label, date, percent };
+        const existing = report.entries.find(entry => sameCell(entry, newEntry));
+        if (existing) Object.assign(existing, newEntry);
+        else report.entries.push(newEntry);
       }
       form.elements.percent.value = '';
       save();
@@ -251,7 +273,7 @@
       status('Hãy nhập đầu việc cuối ngày.');
       return;
     }
-    const result = parseReport(meta.source, { tower: meta.tower });
+    const result = parseReport(meta.source, { tower: meta.tower, date: meta.date });
     issues = result.issues;
     renderIssues();
     if (!result.reports.length) {
@@ -261,15 +283,19 @@
     }
     for (const report of result.reports) {
       report.date = meta.date;
-      const manualDraft = reports.find(previous => previous.manual && sameReport(previous, report));
-      if (!manualDraft) continue;
-      report.manual = true;
-      report.notes = { ...manualDraft.notes };
-      for (const entry of manualDraft.entries) {
-        if (!report.entries.some(newEntry => newEntry.apartment === entry.apartment && newEntry.column === entry.column)) report.entries.push(entry);
+      const previous = reports.find(draft => sameReport(draft, report));
+      if (!previous) continue;
+      report.notes = { ...previous.notes };
+      for (const entry of previous.entries) {
+        const updated = report.entries.find(newEntry => sameCell(newEntry, entry));
+        if (!updated) {
+          report.entries.push(entry);
+        } else if (entry.date > updated.date || (entry.date === updated.date && updated.percent === '')) {
+          Object.assign(updated, entry);
+        }
       }
     }
-    reports = [...result.reports, ...reports.filter(previous => previous.manual && !result.reports.some(report => sameReport(previous, report)))];
+    reports = [...result.reports, ...reports.filter(previous => !result.reports.some(report => sameReport(previous, report)))];
     save();
     renderReports();
     status('Đã lập ' + result.reports.length + ' phiếu từ ghi chú.' + (issues.length ? ' Xem lại các dòng báo bên dưới trước khi gửi.' : ''));
@@ -277,7 +303,7 @@
 
   $('#manual-form').onsubmit = event => {
     event.preventDefault();
-    const report = { floor: Number($('#manual-floor').value), trade: $('#manual-trade').value, tower: $('#tower').value, manual: true, entries: [], notes: {} };
+    const report = { floor: Number($('#manual-floor').value), trade: $('#manual-trade').value, tower: $('#tower').value, date: $('#date').value || localDate(), entries: [], notes: {} };
     const index = reports.findIndex(previous => sameReport(previous, report));
     if (index === -1) {
       reports.push(report);
@@ -293,10 +319,6 @@
     $('#' + name).addEventListener('input', save);
     if (['date', 'foreman', 'workers', 'notes'].includes(name)) {
       $('#' + name).addEventListener('change', () => {
-        if (name === 'date' && $('#date').value) {
-          for (const report of reports) report.date = $('#date').value;
-          save();
-        }
         renderReports();
       });
     }

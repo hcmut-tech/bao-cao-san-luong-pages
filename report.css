@@ -62,8 +62,9 @@ details .grid { margin-top: 12px; }
 .preview img { display: block; width: 100%; height: auto; }
 .actions { display: flex; gap: 8px; margin-top: 10px; }
 .actions > * { flex: 1; text-align: center; }
-.entry { display: grid; grid-template-columns: 1fr 76px auto; align-items: center; gap: 7px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.entry input { margin: 0; padding: 7px; }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) 65px auto; align-items: center; gap: 7px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.entry > span { grid-column: 1 / -1; }
+.entry input { min-width: 0; margin: 0; padding: 7px; }
 .entry button { background: #fff0ee; color: #7b3328; padding-inline: 9px; }
 .entry-form button, .manual button { grid-column: 1 / -1; }
 .footer { text-align: center; }
